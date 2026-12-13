@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>PORTO — Lessimulator</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --line:#30363d; --txt:#e6edf3; --dim:#8b949e;
+    --accent:#1f6feb; --rood:#da3633; --groen:#2ea043; --geel:#d29922;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--txt);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    overscroll-behavior:none;
+  }
+  button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:var(--txt);padding:10px 14px}
+  button:active{transform:scale(.98)}
+  input{font:inherit;background:var(--panel);border:1px solid var(--line);color:var(--txt);
+    border-radius:10px;padding:12px;width:100%}
+  .klein{font-size:12px}
+  .dim{color:var(--dim)}
+
+  /* ---------- Setup ---------- */
+  #setup{max-width:460px;margin:0 auto;padding:24px 18px;display:flex;flex-direction:column;gap:12px}
+  #setup h1{margin:0;font-size:34px;letter-spacing:6px;color:#58a6ff}
+  #setup .sub{margin:-6px 0 10px;color:var(--dim);font-size:14px}
+  #setup label{font-size:13px;color:var(--dim);margin-top:6px}
+  #kanalen{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .kanaal{padding:16px 0;font-weight:700;font-size:18px}
+  .kanaal.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+  .primair{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;
+    padding:16px;font-size:17px;margin-top:10px}
+  .primair:disabled{opacity:.5}
+
+  /* ---------- App ---------- */
+  #app{display:flex;flex-direction:column;height:100dvh}
+  #app[hidden]{display:none}
+  header{display:flex;align-items:center;gap:10px;padding:10px 14px;
+    border-bottom:1px solid var(--line);background:var(--panel)}
+  header>div:first-child{flex:1}
+  .status{font-weight:700;font-size:15px}
+  .status.groen{color:var(--groen)} .status.rood{color:var(--rood)} .status.dim{color:var(--dim)}
+  #leden{max-width:45%;text-align:right;line-height:1.3}
+  #reset{padding:8px 12px}
+
+  #zender{min-height:28px;padding:4px 14px;font-size:14px;font-weight:600;
+    color:var(--rood);background:#2b0f0f;border-bottom:1px solid var(--line)}
+  #zender.actief{animation:puls 1s infinite}
+  @keyframes puls{50%{background:#4a1414}}
+
+  #log{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:88%;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:8px 12px;align-self:flex-start}
+  .msg .meta{font-size:11px;color:var(--dim);margin-bottom:3px}
+  .msg .tekst{white-space:pre-wrap;word-break:break-word}
+  .msg .foto{display:block;max-width:100%;border-radius:8px;margin-top:6px}
+  .sys{align-self:center;font-size:12px;color:var(--dim);font-style:italic;text-align:center}
+
+  #balk{padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:8px}
+  #ptt{padding:22px 10px;font-size:16px;font-weight:800;letter-spacing:.5px;
+    background:var(--groen);border-color:var(--groen);color:#fff;
+    touch-action:none;user-select:none;-webkit-user-select:none}
+  #ptt.actief{background:var(--rood);border-color:var(--rood);box-shadow:0 0 0 4px #da363355}
+  #ptt:disabled{opacity:.4}
+  #rij{display:flex;gap:8px;align-items:center}
+  #rij input{flex:1}
+  #send,#fotobtn{width:48px;height:48px;display:flex;align-items:center;justify-content:center;
+    font-size:20px;padding:0}
+</style>
+</head>
+<body>
+
+<!-- ============ SETUP ============ -->
+<div id="setup">
+  <h1>PORTO</h1>
+  <p class="sub">Lessimulator — 4 onafhankelijke netten</p>
+
+  <label for="lescode">Lescode (kies samen één code)</label>
+  <input id="lescode" placeholder="bijv. blauw-2025" maxlength="20" autocomplete="off" />
+
+  <label for="naam">Roepnaam / eenheid</label>
+  <input id="naam" placeholder="bijv. OC-1, A-01, 3-11" maxlength="16" autocomplete="off" />
+
+  <label>Kanaal</label>
+  <div id="kanalen"></div>
+
+  <button id="verbind" class="primair">Verbinden</button>
+  <div id="micStatus" class="klein dim"></div>
+  <div class="klein dim">
+    Tip: gebruik bij voorkeur hetzelfde wifi-netwerk. Op de telefoon vraagt de browser
+    om toestemming voor de microfoon — sta dat toe.
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" hidden>
+  <header>
+    <div>
+      <div id="kanaalLabel" class="klein dim">Kanaal</div>
+      <div id="status" class="status dim">—</div>
+    </div>
+    <div id="leden" class="klein dim"></div>
+    <button id="reset" class="klein">Wissel</button>
+  </header>
+
+  <div id="zender"></div>
+  <div id="log"></div>
+
+  <div id="balk">
+    <button id="ptt">🎙 HOUD INGEDRUKT OM TE ZENDEN</button>
+    <div id="rij">
+      <input id="txt" placeholder="Tekstbericht…" autocomplete="off" />
+      <button id="send" title="Versturen">➤</button>
+      <label id="fotobtn" for="fotoInput" title="Foto / decor doorgeven">📷</label>
+      <input id="fotoInput" type="file" accept="image/*" capture="environment" hidden />
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+/* =========================================================
+   PORTO-SIMULATOR  —  lessimulator politieopleiding
+   Architectuur: eerste deelnemer per kanaal = REPEATER (hub)
+   Spraak: peer-to-peer WebRTC (push-to-talk)
+   Tekst/foto: via de hub
+   ========================================================= */
+
+const KANALEN = ['K1', 'K2', 'K3', 'K4'];
+const PREFIX  = 'porto-les-v1-';
+
+const $ = s => document.querySelector(s);
+const el = {
+  setup: $('#setup'), app: $('#app'),
+  lescode: $('#lescode'), naam: $('#naam'), kanalen: $('#kanalen'), verbind: $('#verbind'),
+  micStatus: $('#micStatus'),
+  kanaalLabel: $('#kanaalLabel'), status: $('#status'), leden: $('#leden'), reset: $('#reset'),
+  zender: $('#zender'), log: $('#log'),
+  ptt: $('#ptt'), txt: $('#txt'), send: $('#send'), fotoInput: $('#fotoInput')
+};
+
+/* ---------- state ---------- */
+let peer = null;
+let isHub = false;
+let hubConn = null;
+let myId = '', myName = '', myKanaal = '', lesCode = '';
+let clientConns = new Map();   // hub: peerId -> DataConnection
+let namen = new Map();         // hub: peerId -> roepnaam
+let peersInKanaal = [];        // [{id, name, hub}]
+let localStream = null;
+let pttCalls = [];
+let pttActief = false;
+let audioEls = new Map();
+const zenders = new Set();
+
+/* ---------- helpers ---------- */
+const esc = s => String(s).replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function addSys(t){
+  const d = document.createElement('div');
+  d.className = 'sys';
+  d.textContent = '— ' + t;
+  el.log.appendChild(d);
+  el.log.scrollTop = el.log.scrollHeight;
+}
+
+function setStatus(txt, kleur){
+  el.status.textContent = txt;
+  el.status.className = 'status ' + (kleur || 'dim');
+}
+
+function toonPTT(naam, aan){
+  if (aan) zenders.add(naam); else zenders.delete(naam);
+  if (zenders.size === 0){
+    el.zender.textContent = '';
+    el.zender.classList.remove('actief');
+  } else {
+    el.zender.textContent = '🔴 ' + [...zenders].join(' · ') + ' zendt uit';
+    el.zender.classList.add('actief');
+  }
+}
+
+function toonBericht(m){
+  const div = document.createElement('div');
+  div.className = 'msg';
+  const tijd = new Date(m.ts).toLocaleTimeString('nl-NL',
+    {hour:'2-digit', minute:'2-digit'});
+  if (m.type === 'photo'){
+    div.innerHTML =
+      `<div class="meta"><b>${esc(m.from)}</b> · ${tijd} · 📷 decor</div>` +
+      `<img class="foto" src="${m.data}" alt="foto">`;
+  } else {
+    div.innerHTML =
+      `<div class="meta"><b>${esc(m.from)}</b> · ${tijd}</div>` +
+      `<div class="tekst">${esc(m.text)}</div>`;
+  }
+  el.log.appendChild(div);
+  el.log.scrollTop = el.log.scrollHeight;
+}
+
+function updateLeden(){
+  const lijst = peersInKanaal.map(p => p.name);
+  if (isHub) lijst.unshift(myName + ' (R)');
+  el.leden.textContent = lijst.length ? '👥 ' + lijst.join(', ') : '👥 alleen jij';
+}
+
+/* =========================================================
+   VERBINDEN
+   ========================================================= */
+async function verbind(){
+  myName  = (el.naam.value.trim() || 'Eenheid').slice(0, 16);
+  lesCode = (el.lescode.value.trim() || 'demo').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  if (!myKanaal){ alert('Kies een kanaal'); return; }
+  if (!lesCode){ alert('Vul een lescode in'); return; }
+
+  try { localStorage.setItem('porto_naam', myName);
+        localStorage.setItem('porto_les', lesCode); } catch(e){}
+
+  el.verbind.disabled = true;
+
+  // Microfoon (user gesture → toestemming + autoplay toegestaan)
+  if (!localStream && navigator.mediaDevices?.getUserMedia){
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true }
+      });
+      el.micStatus.textContent = '🎤 microfoon gereed';
+    } catch(e){
+      el.micStatus.textContent = '⚠️ geen microfoon — alleen tekst en foto';
+    }
+  } else if (!localStream){
+    el.micStatus.textContent = '⚠️ geen microfoon — alleen tekst en foto';
+  }
+
+  el.setup.hidden = true;
+  el.app.hidden  = false;
+  el.kanaalLabel.textContent = 'Kanaal ' + myKanaal + ' · lescode ' + lesCode;
+  joinKanaal();
+}
+
+/* =========================================================
+   KANAAL JOINEN — hub of client
+   ========================================================= */
+function joinKanaal(){
+  cleanup();
+  const hubId = PREFIX + lesCode + '-' + myKanaal;
+  setStatus('verbinden…', 'dim');
+
+  peer = new Peer(hubId, { debug: 0 });
+
+  peer.on('open', id => {
+    isHub = true;
+    myId  = id;
+    setStatus('● REPEATER', 'groen');
+    addSys('Je bent de repeater van kanaal ' + myKanaal +
+           '. Andere deelnemers kunnen nu aansluiten.');
+    broadcastPeers();
+  });
+
+  peer.on('error', err => {
+    if (err.type === 'unavailable-id'){
+      // kanaal bestaat al → word client
+      try { peer.destroy(); } catch(e){}
+      startAlsClient(hubId);
+    } else if (err.type !== 'peer-unavailable'){
+      addSys('Fout: ' + err.type);
+    }
+  });
+
+  peer.on('connection', conn => {
+    conn.on('open', () => {
+      clientConns.set(conn.peer, conn);
+      conn.on('data', d => onClientData(conn, d));
+      conn.on('close', () => {
+        const nm = namen.get(conn.peer);
+        clientConns.delete(conn.peer);
+        namen.delete(conn.peer);
+        broadcastPeers();
+        if (nm) addSys(nm + ' is van het net afgegaan');
+      });
+      conn.on('error', () => {});
+    });
+  });
+
+  peer.on('call', onIncomingCall);
+}
+
+function startAlsClient(hubId){
+  peer = new Peer(null, { debug: 0 });
+
+  peer.on('open', id => {
+    myId = id;
+    hubConn = peer.connect(hubId, { reliable: true });
+
+    const timeout = setTimeout(() => {
+      if (!hubConn || !hubConn.open){
+        setStatus('geen repeater', 'rood');
+        addSys('Kon geen verbinding maken met de repeater. ' +
+               'Wacht ±15 seconden (oude repeater nog niet vrij) en probeer opnieuw.');
+      }
+    }, 8000);
+
+    hubConn.on('open', () => {
+      clearTimeout(timeout);
+      isHub = false;
+      setStatus('● AANGESLOTEN', 'groen');
+      hubConn.send({ type:'join', name: myName });
+      addSys('Verbonden met de repeater van kanaal ' + myKanaal);
+    });
+
+    hubConn.on('data', onHubData);
+    hubConn.on('close', () => {
+      setStatus('verbinding weg', 'rood');
+      addSys('Verbinding met de repeater verbroken.');
+      toonPTT('—', false);
+    });
+    hubConn.on('error', () => {});
+  });
+
+  peer.on('error', err => {
+    if (err.type !== 'peer-unavailable') addSys('Fout: ' + err.type);
+  });
+
+  peer.on('call', onIncomingCall);
+}
+
+/* =========================================================
+   HUB-SIDE logica
+   ========================================================= */
+function hubBroadcast(obj, excludeId){
+  for (const [id, c] of clientConns){
+    if (id === excludeId) continue;
+    try { if (c.open) c.send(obj); } catch(e){}
+  }
+}
+
+function broadcastPeers(){
+  const lijst = [{ id: myId, name: myName, hub: true }];
+  for (const id of clientConns.keys()){
+    lijst.push({ id, name: namen.get(id) || 'Onbekend', hub: false });
+  }
+  hubBroadcast({ type:'peers', peers: lijst });
+  peersInKanaal = lijst.filter(p => p.id !== myId);
+  updateLeden();
+}
+
+function onClientData(conn, d){
+  const naam = namen.get(conn.peer) || 'Onbekend';
+
+  if (d.type === 'join'){
+    namen.set(conn.peer, String(d.name || 'Onbekend').slice(0,16));
+    broadcastPeers();
+    addSys(d.name + ' is het net opgekomen');
+
+  } else if (d.type === 'msg'){
+    const m = { type:'msg', from:naam, text:String(d.text||'').slice(0,2000), ts:Date.now() };
+    hubBroadcast(m); toonBericht(m);
+
+  } else if (d.type === 'photo'){
+    const m = { type:'photo', from:naam, data:d.data, ts:Date.now() };
+    hubBroadcast(m); toonBericht(m);
+
+  } else if (d.type === 'ptt'){
+    toonPTT(naam, !!d.on);
+    hubBroadcast({ type:'ptt', from:naam, on:!!d.on });
+  }
+}
+
+/* =========================================================
+   CLIENT-SIDE logica
+   ========================================================= */
+function onHubData(d){
+  if (d.type === 'peers'){
+    peersInKanaal = d.peers.filter(p => p.id !== myId);
+    updateLeden();
+
+  } else if (d.type === 'msg' || d.type === 'photo'){
+    toonBericht(d);
+
+  } else if (d.type === 'ptt'){
+    if (d.from === myName) return;   // eigen zenden niet dubbel tonen
+    toonPTT(d.from, !!d.on);
+  }
+}
+
+/* =========================================================
+   VERSTUREN — tekst & foto
+   ========================================================= */
+function verstuurTekst(){
+  const t = el.txt.value.trim();
+  if (!t) return;
+  el.txt.value = '';
+
+  if (isHub){
+    const m = { type:'msg', from:myName, text:t, ts:Date.now() };
+    hubBroadcast(m); toonBericht(m);
+  } else if (hubConn && hubConn.open){
+    hubConn.send({ type:'msg', text:t });
+  }
+}
+
+function comprimeerFoto(file){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 900;
+      let { width:w, height:h } = img;
+      const s = Math.min(1, max / Math.max(w, h));
+      w = Math.round(w * s); h = Math.round(h * s);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.6));
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+async function verstuurFoto(file){
+  if (!file) return;
+  let data;
+  try { data = await comprimeerFoto(file); }
+  catch(e){ addSys('Foto kon niet worden verwerkt'); return; }
+
+  if (isHub){
+    const m = { type:'photo', from:myName, data, ts:Date.now() };
+    hubBroadcast(m); toonBericht(m);
+  } else if (hubConn && hubConn.open){
+    hubConn.send({ type:'photo', data });
+  }
+}
+
+/* =========================================================
+   PUSH-TO-TALK
+   ========================================================= */
+function startPTT(){
+  if (pttActief) return;
+  if (!localStream){
+    addSys('Geen microfoon beschikbaar — zenden niet mogelijk');
+    return;
+  }
+  pttActief = true;
+  el.ptt.classList.add('actief');
+  toonPTT('JIJ', true);
+
+  // bezet-melding naar de rest van het net
+  if (isHub) hubBroadcast({ type:'ptt', from:myName, on:true });
+  else if (hubConn && hubConn.open) hubConn.send({ type:'ptt', on:true });
+
+  // direct naar alle deelnemers in het kanaal
+  for (const p of peersInKanaal){
+    try {
+      const call = peer.call(p.id, localStream);
+      if (call){
+        call.on('error', () => {});
+        pttCalls.push(call);
+      }
+    } catch(e){}
+  }
+}
+
+function stopPTT(){
+  if (!pttActief) return;
+  pttActief = false;
+  el.ptt.classList.remove('actief');
+  toonPTT('JIJ', false);
+
+  if (isHub) hubBroadcast({ type:'ptt', from:myName, on:false });
+  else if (hubConn && hubConn.open) hubConn.send({ type:'ptt', on:false });
+
+  pttCalls.forEach(c => { try { c.close(); } catch(e){} });
+  pttCalls = [];
+}
+
+function onIncomingCall(call){
+  call.answer();                       // geen stream terug → alleen luisteren
+  call.on('stream', stream => {
+    let a = audioEls.get(call.peer);
+    if (!a){
+      a = document.createElement('audio');
+      a.autoplay = true;
+      a.setAttribute('playsinline', '');
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      audioEls.set(call.peer, a);
+    }
+    a.srcObject = stream;
+    a.play().catch(() => {});
+  });
+  call.on('close', () => {
+    const a = audioEls.get(call.peer);
+    if (a) a.srcObject = null;
+  });
+  call.on('error', () => {});
+}
+
+/* =========================================================
+   OPSTARTEN / OPRIUMEN
+   ========================================================= */
+function cleanup(){
+  stopPTT();
+  pttCalls.forEach(c => { try { c.close(); } catch(e){} });
+  pttCalls = [];
+  zenders.clear();
+  el.zender.textContent = '';
+  el.zender.classList.remove('actief');
+
+  if (hubConn){ try { hubConn.close(); } catch(e){} hubConn = null; }
+  for (const c of clientConns.values()){ try { c.close(); } catch(e){} }
+  clientConns.clear();
+  namen.clear();
+
+  audioEls.forEach(a => {
+    try { a.pause(); a.srcObject = null; a.remove(); } catch(e){}
+  });
+  audioEls.clear();
+
+  if (peer){ try { peer.destroy(); } catch(e){} peer = null; }
+
+  peersInKanaal = [];
+  isHub = false;
+  myId = '';
+  el.log.innerHTML = '';
+}
+
+/* =========================================================
+   UI-BINDING
+   ========================================================= */
+KANALEN.forEach(k => {
+  const b = document.createElement('button');
+  b.className = 'kanaal';
+  b.textContent = k;
+  b.onclick = () => {
+    document.querySelectorAll('.kanaal').forEach(x => x.classList.remove('sel'));
+    b.classList.add('sel');
+    myKanaal = k;
+  };
+  el.kanalen.appendChild(b);
+});
+
+try {
+  el.naam.value = localStorage.getItem('porto_naam') || '';
+  el.lescode.value = localStorage.getItem('porto_les') || '';
+} catch(e){}
+
+el.verbind.addEventListener('click', verbind);
+
+el.reset.addEventListener('click', () => {
+  cleanup();
+  el.app.hidden = true;
+  el.setup.hidden = false;
+  el.verbind.disabled = false;
+  setStatus('—', 'dim');
+});
+
+// PTT — muis, touch en pen
+el.ptt.addEventListener('pointerdown', e => { e.preventDefault(); startPTT(); });
+['pointerup','pointercancel','pointerleave'].forEach(ev =>
+  el.ptt.addEventListener(ev, e => { e.preventDefault(); stopPTT(); })
+);
+
+// PTT — spatiebalk
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !e.repeat && document.activeElement.tagName !== 'INPUT'){
+    e.preventDefault(); startPTT();
+  }
+});
+document.addEventListener('keyup', e => {
+  if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT'){
+    e.preventDefault(); stopPTT();
+  }
+});
+
+// Veilig loslaten
+window.addEventListener('blur', stopPTT);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopPTT();
+});
+
+// Tekst
+el.send.addEventListener('click', verstuurTekst);
+el.txt.addEventListener('keydown', e => {
+  if (e.key === 'Enter'){ e.preventDefault(); verstuurTekst(); }
+});
+
+// Foto
+el.fotoInput.addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (f) verstuurFoto(f);
+  e.target.value = '';
+});
+</script>
+</body>
+</html>
