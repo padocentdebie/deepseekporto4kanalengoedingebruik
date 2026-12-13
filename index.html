@@ -5,121 +5,513 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>PORTO — Lessimulator</title>
 <style>
-  :root{
-    --bg:#0d1117; --panel:#161b22; --line:#30363d; --txt:#e6edf3; --dim:#8b949e;
-    --accent:#1f6feb; --rood:#da3633; --groen:#2ea043; --geel:#d29922;
-  }
-  *{box-sizing:border-box}
-  html,body{height:100%}
-  body{
-    margin:0;background:var(--bg);color:var(--txt);
-    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-    overscroll-behavior:none;
-  }
-  button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);
-    background:var(--panel);color:var(--txt);padding:10px 14px}
-  button:active{transform:scale(.98)}
-  input{font:inherit;background:var(--panel);border:1px solid var(--line);color:var(--txt);
-    border-radius:10px;padding:12px;width:100%}
-  .klein{font-size:12px}
-  .dim{color:var(--dim)}
+/* ============ BASIS ============ */
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{height:100%}
 
-  /* ---------- Setup ---------- */
-  #setup{max-width:460px;margin:0 auto;padding:24px 18px;display:flex;flex-direction:column;gap:12px}
-  #setup h1{margin:0;font-size:34px;letter-spacing:6px;color:#58a6ff}
-  #setup .sub{margin:-6px 0 10px;color:var(--dim);font-size:14px}
-  #setup label{font-size:13px;color:var(--dim);margin-top:6px}
-  #kanalen{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .kanaal{padding:16px 0;font-weight:700;font-size:18px}
-  .kanaal.sel{background:var(--accent);border-color:var(--accent);color:#fff}
-  .primair{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;
-    padding:16px;font-size:17px;margin-top:10px}
-  .primair:disabled{opacity:.5}
+:root{
+  --lcd:#8dffab;
+  --lcd-mid:#4f8f63;
+  --lcd-dim:#2f5d41;
+  --lcd-bg:#0a1410;
+  --rood:#e5484d;
+  --groen:#30c463;
+}
 
-  /* ---------- App ---------- */
-  #app{display:flex;flex-direction:column;height:100dvh}
-  #app[hidden]{display:none}
-  header{display:flex;align-items:center;gap:10px;padding:10px 14px;
-    border-bottom:1px solid var(--line);background:var(--panel)}
-  header>div:first-child{flex:1}
-  .status{font-weight:700;font-size:15px}
-  .status.groen{color:var(--groen)} .status.rood{color:var(--rood)} .status.dim{color:var(--dim)}
-  #leden{max-width:45%;text-align:right;line-height:1.3}
-  #reset{padding:8px 12px}
+body{
+  margin:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:radial-gradient(ellipse at 50% -20%, #1b242d 0%, #07090b 62%) fixed, #07090b;
+  color:#e6edf3;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  overscroll-behavior:none;
+  -webkit-tap-highlight-color:transparent;
+}
 
-  #zender{min-height:28px;padding:4px 14px;font-size:14px;font-weight:600;
-    color:var(--rood);background:#2b0f0f;border-bottom:1px solid var(--line)}
-  #zender.actief{animation:puls 1s infinite}
-  @keyframes puls{50%{background:#4a1414}}
+button,input{font:inherit}
 
-  #log{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
-  .msg{max-width:88%;background:var(--panel);border:1px solid var(--line);
-    border-radius:12px;padding:8px 12px;align-self:flex-start}
-  .msg .meta{font-size:11px;color:var(--dim);margin-bottom:3px}
-  .msg .tekst{white-space:pre-wrap;word-break:break-word}
-  .msg .foto{display:block;max-width:100%;border-radius:8px;margin-top:6px}
-  .sys{align-self:center;font-size:12px;color:var(--dim);font-style:italic;text-align:center}
+/* ============ BEHUIZING ============ */
+.device{
+  position:relative;
+  width:100%;
+  max-width:430px;
+  height:100dvh;
+  max-height:940px;
+  display:flex;
+  flex-direction:column;
+  background:linear-gradient(165deg,#2e343b 0%,#1a1f24 22%,#12161a 60%,#0b0e11 100%);
+  border:2px solid #38414a;
+  border-radius:28px;
+  box-shadow:
+    0 24px 50px -12px #000,
+    0 0 0 1px #05070a,
+    inset 0 1px 0 #525d68,
+    inset 0 -2px 6px #000;
+  overflow:hidden;
+  -webkit-tap-highlight-color:transparent;
+}
+@media (min-width:520px){
+  body{padding:16px}
+  .device{height:calc(100dvh - 32px); border-radius:34px}
+}
 
-  #balk{padding:10px 12px calc(10px + env(safe-area-inset-bottom));
-    border-top:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:8px}
-  #ptt{padding:22px 10px;font-size:16px;font-weight:800;letter-spacing:.5px;
-    background:var(--groen);border-color:var(--groen);color:#fff;
-    touch-action:none;user-select:none;-webkit-user-select:none}
-  #ptt.actief{background:var(--rood);border-color:var(--rood);box-shadow:0 0 0 4px #da363355}
-  #ptt:disabled{opacity:.4}
-  #rij{display:flex;gap:8px;align-items:center}
-  #rij input{flex:1}
-  #send,#fotobtn{width:48px;height:48px;display:flex;align-items:center;justify-content:center;
-    font-size:20px;padding:0}
+/* --- bovenkant: grille + lampje + antenne --- */
+.topbezel{
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:14px 16px 8px;
+}
+.grille{
+  flex:1;
+  height:18px;
+  border-radius:9px;
+  background-color:#080b0d;
+  background-image:radial-gradient(circle, #39424b 1.15px, transparent 1.4px);
+  background-size:7px 7px;
+  border:1px solid #05070a;
+  box-shadow:inset 0 2px 4px #000, 0 1px 0 #4a545e;
+}
+.lamp{
+  flex:0 0 auto;
+  width:10px;height:10px;border-radius:50%;
+  background:#3a1d1d;
+  box-shadow:inset 0 1px 2px #000;
+  transition:background .15s, box-shadow .15s;
+}
+body:has(#status.groen) .lamp{
+  background:#39d353;
+  box-shadow:0 0 10px #39d353, inset 0 1px 2px #000;
+}
+body:has(#status.rood) .lamp{
+  background:var(--rood);
+  box-shadow:0 0 10px var(--rood), inset 0 1px 2px #000;
+}
+body:has(#zender.actief) .lamp{
+  background:var(--rood);
+  box-shadow:0 0 16px var(--rood);
+  animation:lamp-puls .8s infinite;
+}
+@keyframes lamp-puls{50%{opacity:.2}}
+.antenne{
+  flex:0 0 auto;
+  width:12px;height:24px;
+  border-radius:6px 6px 3px 3px;
+  background:linear-gradient(180deg,#4a545e,#20262c);
+  box-shadow:inset 0 1px 0 #6b7783, 0 1px 3px #000;
+}
+
+/* ============ SETUP ============ */
+#setup{
+  flex:1;min-height:0;
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  padding:2px 18px max(18px, env(safe-area-inset-bottom));
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+#setup h1{
+  margin:0;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:26px;
+  letter-spacing:12px;
+  color:var(--lcd);
+  text-shadow:0 0 14px rgba(141,255,171,.45);
+}
+#setup .sub{
+  margin:-2px 0 8px;
+  font-family:ui-monospace,Menlo,monospace;
+  font-size:10px;
+  letter-spacing:2.5px;
+  text-transform:uppercase;
+  color:var(--lcd-mid);
+}
+#setup label{
+  margin-top:4px;
+  font-family:ui-monospace,Menlo,monospace;
+  font-size:10px;
+  letter-spacing:1.6px;
+  text-transform:uppercase;
+  color:#5f7f6c;
+}
+#setup input{
+  width:100%;
+  height:48px;
+  padding:0 14px;
+  font-size:16px;
+  color:#dbe6ef;
+  background:#0d1114;
+  border:1px solid #000;
+  border-radius:12px;
+  outline:none;
+  box-shadow:inset 0 3px 8px #000, 0 1px 0 #3a444e;
+}
+#setup input:focus{box-shadow:inset 0 3px 8px #000, 0 0 0 2px rgba(48,196,99,.35)}
+#setup .klein{font-size:11px}
+#setup .tip{color:#4f8f63;line-height:1.5;margin-top:2px}
+#micStatus{color:var(--lcd-mid)}
+
+/* kanaalkeuze = bedieningspaneel */
+#kanalen{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+  margin-bottom:4px;
+}
+.kanaal{
+  padding:14px 0;
+  font-family:ui-monospace,Menlo,monospace;
+  font-size:16px;
+  font-weight:800;
+  letter-spacing:1px;
+  color:#9ad6ae;
+  border-radius:12px;
+  border:1px solid #000;
+  background:linear-gradient(180deg,#2c343c,#151a1e);
+  box-shadow:inset 0 1px 0 #4d5862, 0 3px 0 #0a0d10;
+  cursor:pointer;
+  transition:background .1s, color .1s, box-shadow .1s, transform .06s;
+}
+.kanaal:active{transform:translateY(2px)}
+.kanaal.sel{
+  color:#04120a;
+  background:linear-gradient(180deg,#8dffab,#3fbf68);
+  border-color:#0a1410;
+  box-shadow:inset 0 1px 0 #c8ffd6, 0 3px 0 #14512b, 0 0 20px rgba(141,255,171,.35);
+}
+
+.primair{
+  margin-top:8px;
+  padding:16px;
+  font-size:14px;
+  font-weight:900;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  color:#04120a;
+  border:1px solid #0a0d10;
+  border-radius:14px;
+  background:linear-gradient(180deg,#8dffab,#3fbf68 60%,#2e9c52);
+  box-shadow:inset 0 1px 0 #c8ffd6, 0 4px 0 #14512b, 0 8px 20px -8px #000;
+  cursor:pointer;
+}
+.primair:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #c8ffd6, 0 2px 0 #14512b}
+.primair:disabled{opacity:.45}
+
+/* ============ APP ============ */
+#app{
+  flex:1;min-height:0;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  padding:0 14px max(14px, env(safe-area-inset-bottom));
+}
+
+/* --- LCD-scherm --- */
+.scherm{
+  position:relative;
+  flex:1;min-height:0;
+  display:flex;
+  flex-direction:column;
+  border-radius:14px;
+  background:linear-gradient(180deg,#0f1a15,#0a1310 60%,#08100d);
+  border:1px solid #05070a;
+  box-shadow:
+    inset 0 0 0 3px #0a0d10,
+    inset 0 0 0 4px #2a3a30,
+    inset 0 6px 26px rgba(0,0,0,.9),
+    0 2px 0 #404a54,
+    0 0 0 2px #0a0d10;
+  overflow:hidden;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color:var(--lcd);
+}
+.scherm::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 0%, rgba(141,255,171,.10), transparent 70%);
+}
+.scherm::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px);
+  opacity:.55;
+}
+
+.scherm-top{
+  flex:0 0 auto;
+  padding:8px 10px;
+  border-bottom:1px solid rgba(141,255,171,.16);
+  background:rgba(141,255,171,.04);
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  position:relative;
+  z-index:1;
+}
+.rij1{display:flex;align-items:center;gap:8px}
+#kanaalLabel{
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:1.5px;
+  text-transform:uppercase;
+  color:var(--lcd);
+  text-shadow:0 0 8px rgba(141,255,171,.5);
+}
+#status{
+  margin-left:auto;
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:1.2px;
+  text-transform:uppercase;
+}
+#status.groen{color:#4ade80;text-shadow:0 0 8px rgba(74,222,128,.5)}
+#status.rood{color:#ff6b6b;text-shadow:0 0 8px rgba(255,107,107,.5)}
+#status.dim{color:#3d6b4e}
+#reset{
+  padding:3px 7px;
+  font-family:inherit;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:1px;
+  color:#7fd39a;
+  background:rgba(141,255,171,.07);
+  border:1px solid rgba(141,255,171,.3);
+  border-radius:6px;
+  cursor:pointer;
+}
+#reset:active{background:rgba(141,255,171,.22)}
+#leden{
+  font-size:10px;
+  letter-spacing:.4px;
+  color:var(--lcd-dim);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* zendindicatie */
+#zender{
+  flex:0 0 auto;
+  max-height:0;
+  overflow:hidden;
+  padding:0 10px;
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.8px;
+  text-transform:uppercase;
+  color:#ff9b9b;
+  background:rgba(229,72,77,.10);
+  border-bottom:1px solid transparent;
+  transition:max-height .12s, padding .12s;
+  position:relative;
+  z-index:1;
+}
+#zender.actief{
+  max-height:44px;
+  padding:7px 10px;
+  border-bottom-color:rgba(229,72,77,.4);
+  animation:puls 1s infinite;
+}
+@keyframes puls{50%{background:rgba(229,72,77,.26)}}
+
+/* logboek */
+#log{
+  position:relative;
+  z-index:1;
+  flex:1;min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:10px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  scrollbar-width:thin;
+  scrollbar-color:#2a5a3a transparent;
+}
+#log::-webkit-scrollbar{width:6px}
+#log::-webkit-scrollbar-thumb{background:#2a5a3a;border-radius:3px}
+
+.msg{
+  max-width:92%;
+  align-self:flex-start;
+  padding:6px 9px;
+  font-size:13px;
+  line-height:1.35;
+  background:rgba(141,255,171,.06);
+  border:1px solid rgba(141,255,171,.2);
+  border-left:3px solid rgba(141,255,171,.55);
+  border-radius:4px 10px 10px 4px;
+}
+.msg .meta{
+  font-size:9.5px;
+  letter-spacing:.6px;
+  text-transform:uppercase;
+  color:var(--lcd-mid);
+  margin-bottom:2px;
+}
+.msg .tekst{white-space:pre-wrap;word-break:break-word;color:#a9ffc0}
+.msg .foto{
+  display:block;
+  max-width:100%;
+  margin-top:6px;
+  border-radius:6px;
+  border:1px solid rgba(141,255,171,.3);
+}
+.sys{
+  align-self:center;
+  text-align:center;
+  font-size:10.5px;
+  font-style:italic;
+  color:var(--lcd-dim);
+  padding:0 6px;
+}
+
+/* --- onderkant: PTT + invoer --- */
+#balk{
+  flex:0 0 auto;
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+}
+#ptt{
+  width:100%;
+  height:76px;
+  padding:0 10px;
+  font-size:clamp(11px,3.4vw,14px);
+  font-weight:900;
+  letter-spacing:1.2px;
+  line-height:1.2;
+  color:#cfe9d8;
+  border:1px solid #0a0d10;
+  border-radius:18px;
+  background:
+    repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg,#39434d,#1b2127 55%,#12171b);
+  box-shadow:
+    inset 0 1px 0 #5a6672,
+    inset 0 -3px 8px #000,
+    0 4px 0 #0a0d10,
+    0 8px 18px -6px #000;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+  cursor:pointer;
+  transition:transform .06s, box-shadow .12s, background .12s, color .12s;
+}
+#ptt.actief{
+  color:#fff;
+  background:
+    repeating-linear-gradient(180deg, rgba(255,255,255,.06) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg,#e5484d,#a3242a 60%,#7d1a1f);
+  box-shadow:
+    inset 0 2px 10px rgba(0,0,0,.6),
+    0 0 0 3px rgba(229,72,77,.25),
+    0 0 26px rgba(229,72,77,.55);
+  transform:translateY(2px);
+}
+#ptt:disabled{opacity:.4}
+
+#rij{display:flex;gap:8px;align-items:center}
+#rij input{
+  flex:1;
+  min-width:0;
+  height:48px;
+  padding:0 14px;
+  font-size:15px;
+  color:#dbe6ef;
+  background:#0d1114;
+  border:1px solid #000;
+  border-radius:12px;
+  outline:none;
+  box-shadow:inset 0 3px 8px #000, 0 1px 0 #3a444e;
+}
+#rij input:focus{box-shadow:inset 0 3px 8px #000, 0 0 0 2px rgba(48,196,99,.35)}
+#send,#fotobtn{
+  flex:0 0 auto;
+  width:48px;height:48px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:0;
+  font-size:19px;
+  color:#cfe9d8;
+  border:1px solid #000;
+  border-radius:12px;
+  background:linear-gradient(180deg,#39434d,#1b2127);
+  box-shadow:inset 0 1px 0 #5a6672, 0 3px 0 #0a0d10, 0 5px 12px -6px #000;
+  cursor:pointer;
+}
+#send:active,#fotobtn:active{
+  transform:translateY(2px);
+  box-shadow:inset 0 1px 0 #5a6672, 0 1px 0 #0a0d10;
+}
 </style>
 </head>
 <body>
 
-<!-- ============ SETUP ============ -->
-<div id="setup">
-  <h1>PORTO</h1>
-  <p class="sub">Lessimulator — 4 onafhankelijke netten</p>
+<div class="device">
 
-  <label for="lescode">Lescode (kies samen één code)</label>
-  <input id="lescode" placeholder="bijv. blauw-2025" maxlength="20" autocomplete="off" />
-
-  <label for="naam">Roepnaam / eenheid</label>
-  <input id="naam" placeholder="bijv. OC-1, A-01, 3-11" maxlength="16" autocomplete="off" />
-
-  <label>Kanaal</label>
-  <div id="kanalen"></div>
-
-  <button id="verbind" class="primair">Verbinden</button>
-  <div id="micStatus" class="klein dim"></div>
-  <div class="klein dim">
-    Tip: gebruik bij voorkeur hetzelfde wifi-netwerk. Op de telefoon vraagt de browser
-    om toestemming voor de microfoon — sta dat toe.
+  <!-- bovenkant behuizing -->
+  <div class="topbezel">
+    <div class="grille"></div>
+    <div class="lamp"></div>
+    <div class="antenne"></div>
   </div>
-</div>
 
-<!-- ============ APP ============ -->
-<div id="app" hidden>
-  <header>
-    <div>
-      <div id="kanaalLabel" class="klein dim">Kanaal</div>
-      <div id="status" class="status dim">—</div>
-    </div>
-    <div id="leden" class="klein dim"></div>
-    <button id="reset" class="klein">Wissel</button>
-  </header>
+  <!-- ============ SETUP ============ -->
+  <div id="setup">
+    <h1>PORTO</h1>
+    <p class="sub">Lessimulator · 6 netten</p>
 
-  <div id="zender"></div>
-  <div id="log"></div>
+    <label for="lescode">Lescode (kies samen één code)</label>
+    <input id="lescode" placeholder="bijv. blauw-2025" maxlength="20" autocomplete="off" />
 
-  <div id="balk">
-    <button id="ptt">🎙 HOUD INGEDRUKT OM TE ZENDEN</button>
-    <div id="rij">
-      <input id="txt" placeholder="Tekstbericht…" autocomplete="off" />
-      <button id="send" title="Versturen">➤</button>
-      <label id="fotobtn" for="fotoInput" title="Foto / decor doorgeven">📷</label>
-      <input id="fotoInput" type="file" accept="image/*" capture="environment" hidden />
+    <label for="naam">Roepnaam / eenheid</label>
+    <input id="naam" placeholder="bijv. OC-1, A-01, 3-11" maxlength="16" autocomplete="off" />
+
+    <label>Kanaal</label>
+    <div id="kanalen"></div>
+
+    <button id="verbind" class="primair">Verbinden</button>
+    <div id="micStatus" class="klein dim"></div>
+    <div class="klein dim tip">
+      Tip: gebruik bij voorkeur hetzelfde wifi-netwerk. Op de telefoon vraagt de browser
+      om toestemming voor de microfoon — sta dat toe.
     </div>
   </div>
+
+  <!-- ============ APP ============ -->
+  <div id="app" hidden>
+
+    <div class="scherm">
+      <div class="scherm-top">
+        <div class="rij1">
+          <span id="kanaalLabel">Kanaal</span>
+          <span id="status" class="status dim">—</span>
+          <button id="reset" class="klein">WISSEL</button>
+        </div>
+        <div id="leden" class="klein dim">👥 alleen jij</div>
+      </div>
+      <div id="zender"></div>
+      <div id="log"></div>
+    </div>
+
+    <div id="balk">
+      <button id="ptt">🎙 HOUD INGEDRUKT OM TE ZENDEN</button>
+      <div id="rij">
+        <input id="txt" placeholder="Tekstbericht…" autocomplete="off" />
+        <button id="send" title="Versturen">➤</button>
+        <label id="fotobtn" for="fotoInput" title="Foto / decor doorgeven">📷</label>
+        <input id="fotoInput" type="file" accept="image/*" capture="environment" hidden />
+      </div>
+    </div>
+
+  </div>
+
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -131,7 +523,7 @@
    Tekst/foto: via de hub
    ========================================================= */
 
-const KANALEN = ['K1', 'K2', 'K3', 'K4'];
+const KANALEN = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6'];
 const PREFIX  = 'porto-les-v1-';
 
 const $ = s => document.querySelector(s);
